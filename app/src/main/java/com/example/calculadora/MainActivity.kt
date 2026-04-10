@@ -9,14 +9,19 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.calculadora.ui.theme.CalculadoraTheme
@@ -28,7 +33,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             CalculadoraTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = MaterialTheme.colorScheme.background
+                ) { innerPadding ->
                     CalculatorScreen(modifier = Modifier.padding(innerPadding))
                 }
             }
@@ -44,64 +52,111 @@ fun CalculatorScreen(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Display Area
-        Column(
+        // --- DISPLAY AREA ---
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.End
+                .weight(1.2f),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
-            Text(
-                text = expression,
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.End,
-                maxLines = 2
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = result,
-                style = MaterialTheme.typography.displayMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Bottom,
+                horizontalAlignment = Alignment.End
+            ) {
+                // Expression display
+                Text(
+                    text = expression.ifEmpty { "0" },
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 28.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    ),
+                    textAlign = TextAlign.End,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 34.sp
+                )
+                
+                Spacer(modifier = Modifier.height(12.dp))
+                
+                // Result display
+                Text(
+                    text = if (result.isNotEmpty()) "= $result" else "",
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 42.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    ),
+                    textAlign = TextAlign.End,
+                    maxLines = 1
+                )
+            }
         }
 
-        // Buttons Grid
+        // --- BUTTONS GRID ---
         val buttons = listOf(
             "C", "(", ")", "/",
             "7", "8", "9", "*",
             "4", "5", "6", "-",
             "1", "2", "3", "+",
-            "0", ".", ",", "=",
+            "0", ".", ",", "DEL",
             "sin", "cos", "tan", "^",
             "sqrt", "x", "pi", "e",
-            "der", "int", "log", "ln"
+            "der", "int", "log", "ln",
+            "="
         )
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(4),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.weight(2f)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(3f)
         ) {
             items(buttons) { button ->
+                val isEquals = button == "="
+                
                 CalculatorButton(
                     text = button,
+                    modifier = Modifier.then(
+                        if (isEquals) Modifier.fillMaxWidth() else Modifier.aspectRatio(1f)
+                    ),
                     onClick = {
                         when (button) {
                             "C" -> {
                                 expression = ""
                                 result = ""
                             }
+                            "DEL" -> {
+                                if (expression.isNotEmpty()) {
+                                    expression = expression.dropLast(1)
+                                }
+                            }
+                            ")" -> {
+                                // Solo añade ")" si hay paréntesis abiertos por cerrar
+                                val openCount = expression.count { it == '(' }
+                                val closeCount = expression.count { it == ')' }
+                                if (openCount > closeCount) {
+                                    expression += ")"
+                                }
+                            }
                             "=" -> {
                                 if (expression.isNotEmpty()) {
+                                    // Auto-completa los paréntesis finales faltantes
+                                    val openCount = expression.count { it == '(' }
+                                    val closeCount = expression.count { it == ')' }
+                                    if (openCount > closeCount) {
+                                        val missing = ")".repeat(openCount - closeCount)
+                                        expression += missing
+                                    }
                                     result = evaluateExpression(expression)
                                 }
                             }
@@ -116,12 +171,21 @@ fun CalculatorScreen(modifier: Modifier = Modifier) {
                             else -> expression += button
                         }
                     },
-                    color = when (button) {
-                        "C" -> MaterialTheme.colorScheme.errorContainer
-                        "=" -> MaterialTheme.colorScheme.primaryContainer
-                        "/", "*", "-", "+", "der", "int", "sqrt", "^" -> MaterialTheme.colorScheme.secondaryContainer
-                        "sin", "cos", "tan", "log", "ln" -> MaterialTheme.colorScheme.tertiaryContainer
-                        else -> MaterialTheme.colorScheme.surface
+                    containerColor = when {
+                        button == "=" -> MaterialTheme.colorScheme.primary
+                        button == "C" -> MaterialTheme.colorScheme.errorContainer
+                        button == "DEL" -> MaterialTheme.colorScheme.secondaryContainer
+                        button in listOf("/", "*", "-", "+", "^", "sqrt") -> MaterialTheme.colorScheme.primaryContainer
+                        button in listOf("sin", "cos", "tan", "log", "ln", "der", "int") -> MaterialTheme.colorScheme.tertiaryContainer
+                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    contentColor = when {
+                        button == "=" -> MaterialTheme.colorScheme.onPrimary
+                        button == "C" -> MaterialTheme.colorScheme.onErrorContainer
+                        button == "DEL" -> MaterialTheme.colorScheme.onSecondaryContainer
+                        button in listOf("/", "*", "-", "+", "^", "sqrt") -> MaterialTheme.colorScheme.onPrimaryContainer
+                        button in listOf("sin", "cos", "tan", "log", "ln", "der", "int") -> MaterialTheme.colorScheme.onTertiaryContainer
+                        else -> MaterialTheme.colorScheme.onSurface
                     }
                 )
             }
@@ -132,36 +196,53 @@ fun CalculatorScreen(modifier: Modifier = Modifier) {
 @Composable
 fun CalculatorButton(
     text: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    color: Color
+    containerColor: Color,
+    contentColor: Color
 ) {
-    Button(
+    FilledTonalButton(
         onClick = onClick,
-        modifier = Modifier
-            .aspectRatio(1f)
-            .fillMaxSize(),
-        shape = RoundedCornerShape(8.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contentColorFor(color)),
-        contentPadding = PaddingValues(0.dp)
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(20.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        contentPadding = PaddingValues(0.dp),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 0.dp)
     ) {
-        Text(text = text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        if (text == "DEL") {
+            Icon(
+                imageVector = Icons.Default.Backspace,
+                contentDescription = "Delete",
+                modifier = Modifier.size(20.dp)
+            )
+        } else {
+            Text(
+                text = text,
+                fontSize = if (text.length > 3) 14.sp else 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
 fun evaluateExpression(expr: String): String {
+    if (expr.isEmpty()) return ""
     return try {
-        // mXparser requires some setup for derivatives and integrals if they are not standard.
-        // But basic der(x^2, x, 2) should work.
         val e = Expression(expr)
         val res = e.calculate()
         if (res.isNaN()) {
             "Error"
         } else {
-            // Format result to avoid too many decimals if possible
+            // Formatear el resultado
             if (res == res.toLong().toDouble()) {
                 res.toLong().toString()
             } else {
-                res.toString()
+                // Limitar a 6 decimales para mejor visualización
+                val formatted = "%.6f".format(res).trimEnd('0').trimEnd('.')
+                formatted
             }
         }
     } catch (e: Exception) {
